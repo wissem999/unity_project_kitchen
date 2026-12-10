@@ -1,92 +1,153 @@
 using UnityEngine;
-using TMPro; // Needed for TextMeshPro
+using TMPro;
 
+// Attach to the Player (or Main Camera) GameObject.
+// E = pick up chicken / use station / drop.
 public class PlayerInteraction : MonoBehaviour
 {
+    [Header("Reach")]
     public float reach = 3f;
-    private GameObject heldObject = null;
 
-    [Header("UI Prompt Settings")]
-    public TextMeshProUGUI promptText; // Drag your UI text here in the Inspector
+    [Header("UI")]
+    public TextMeshProUGUI promptText;   // "Press E to pick up" / station name
+    public GameUI gameUI;                // drag the GameUI component here
+
+    private GameObject _heldObject;
+    private ChickenState _heldChicken;
 
     void Update()
     {
-        // --- 1. HANDLE LOOK-AT UI PROMPTS EVERY FRAME ---
-        UpdateInteractionPrompt();
+        UpdatePrompt();
 
-        // --- 2. HANDLE PICK UP / DROP INPUT ---
-        // Press 'E' to pick up or drop items
         if (Input.GetKeyDown(KeyCode.E))
-        {
-            if (heldObject == null)
-            {
-                // Try to pick up an object in front of the camera
-                Ray ray = new Ray(transform.position, transform.forward);
-                if (Physics.Raycast(ray, out RaycastHit hit, reach))
-                {
-                    // Check if what we hit is Food or a Pan
-                    if (hit.collider.CompareTag("food") || hit.collider.CompareTag("pan"))
-                    {
-                        heldObject = hit.collider.gameObject;
-                        
-                        // Disable gravity/physics while holding
-                        if (heldObject.GetComponent<Rigidbody>() != null)
-                        {
-                            heldObject.GetComponent<Rigidbody>().isKinematic = true;
-                        }
-
-                        // Attach it to the camera so it follows your view
-                        heldObject.transform.SetParent(transform);
-                        heldObject.transform.localPosition = new Vector3(0.5f, -0.3f, 1.5f);
-                        heldObject.transform.localRotation = Quaternion.identity;
-                    }
-                }
-            }
-            else
-            {
-                // Drop the currently held object
-                if (heldObject.GetComponent<Rigidbody>() != null)
-                {
-                    heldObject.GetComponent<Rigidbody>().isKinematic = false;
-                }
-
-                heldObject.transform.SetParent(null);
-                heldObject = null;
-            }
-        }
+            HandleInteract();
     }
 
-    void UpdateInteractionPrompt()
-{
-    // Hide the prompt by default
-    if (promptText != null)
+    void UpdatePrompt()
     {
+        if (promptText == null) return;
         promptText.gameObject.SetActive(false);
-    }
 
-    if (promptText != null)
-    {
-        Ray ray = new Ray(transform.position, transform.forward);
-        RaycastHit hit;
-        
-        if (Physics.Raycast(ray, out hit, reach))
+        if (!TryGetLookHit(out RaycastHit hit)) return;
+
+        if (_heldObject == null)
         {
-            // If you look at the cutting board ("knife"), ALWAYS show this text (even while holding food)
-            if (hit.collider.CompareTag("knife"))
-            {
-                promptText.text = "throw here to cut";
-                promptText.gameObject.SetActive(true);
-            }
-            // If you aren't holding anything, show the pick up text for food/pan
-            else if (heldObject == null)
-            {
-                if (hit.collider.CompareTag("food") || hit.collider.CompareTag("pan"))
-                {
-                    promptText.text = "Press E to pick up";
-                    promptText.gameObject.SetActive(true);
-                }
-            }
+            ChickenState chicken = hit.collider.GetComponentInParent<ChickenState>();
+            if (chicken != null)
+                Show($"Press E — Pick up [{chicken.stage} Chicken]");
+        }
+        else
+        {
+            CookingStation station = hit.collider.GetComponentInParent<CookingStation>();
+            if (station != null)
+                Show($"Press E — {GetStationAction(station.stationType)}");
+            else
+                Show("Press E — Drop");
         }
     }
-}
+
+    void HandleInteract()
+    {
+        if (GameManager.Instance != null && GameManager.Instance.GameOver) return;
+
+        bool lookingAtSomething = TryGetLookHit(out RaycastHit hit);
+
+        // Not holding anything: try to pick up a chicken
+        if (_heldObject == null)
+        {
+            if (!lookingAtSomething) return;
+
+            ChickenState chicken = hit.collider.GetComponentInParent<ChickenState>();
+            if (chicken != null)
+                PickUp(chicken.gameObject);
+
+            return;
+        }
+
+        // Holding a chicken: use a station if we are looking at one
+        if (lookingAtSomething)
+        {
+            CookingStation station = hit.collider.GetComponentInParent<CookingStation>();
+
+            if (station != null && _heldChicken != null)
+            {
+                ChickenState chicken = _heldChicken;
+                Drop();
+
+                string result = station.ReceiveChicken(chicken);
+                gameUI?.ShowStationFeedback(result, chicken);
+                return;
+            }
+        }
+
+        Drop();
+    }
+
+    bool TryGetLookHit(out RaycastHit hit)
+    {
+        Ray ray = Camera.main != null
+            ? new Ray(Camera.main.transform.position, Camera.main.transform.forward)
+            : new Ray(transform.position, transform.forward);
+
+        return Physics.Raycast(ray, out hit, reach);
+    }
+
+    void PickUp(GameObject obj)
+    {
+        _heldObject = obj;
+        _heldChicken = obj.GetComponent<ChickenState>();
+        if (_heldChicken == null)
+            _heldChicken = obj.GetComponentInParent<ChickenState>();
+
+        Rigidbody rb = obj.GetComponent<Rigidbody>();
+        if (rb == null) rb = obj.GetComponentInChildren<Rigidbody>();
+        if (rb != null) rb.isKinematic = true;
+
+        // a held item must never block the interaction ray
+        foreach (Collider c in obj.GetComponentsInChildren<Collider>()) c.enabled = false;
+
+        Transform cam = Camera.main != null ? Camera.main.transform : transform;
+        obj.transform.SetParent(cam);
+        obj.transform.localPosition = new Vector3(0.4f, -0.25f, 1.2f);
+        obj.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+
+        gameUI?.SetTrackedChicken(_heldChicken);
+    }
+
+    void Drop()
+    {
+        if (_heldObject == null) return;
+
+        Rigidbody rb = _heldObject.GetComponent<Rigidbody>();
+        if (rb == null) rb = _heldObject.GetComponentInChildren<Rigidbody>();
+        if (rb != null) rb.isKinematic = false;
+
+        foreach (Collider c in _heldObject.GetComponentsInChildren<Collider>()) c.enabled = true;
+
+        _heldObject.transform.SetParent(null);
+        _heldObject = null;
+        _heldChicken = null;
+
+        gameUI?.SetTrackedChicken(null);
+    }
+
+    string GetStationAction(CookingStation.StationType type)
+    {
+        return type switch
+        {
+            CookingStation.StationType.FlourBowl       => "Dip in FLOUR",
+            CookingStation.StationType.BreadcrumbsBowl => "Dip in BREADCRUMBS",
+            CookingStation.StationType.DeepFryer       => "Drop in FRYER",
+            CookingStation.StationType.KFCBucket       => "Put in KFC BUCKET",
+            CookingStation.StationType.Trash           => "THROW AWAY",
+            _                                          => "Use"
+        };
+    }
+
+    void Show(string msg)
+    {
+        if (promptText == null) return;
+        promptText.text = msg;
+        promptText.gameObject.SetActive(true);
+    }
 }
