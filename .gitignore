@@ -40,3 +40,7 @@ sysinfo.txt
 # OS
 .DS_Store
 Thumbs.db
+
+# Local junk (not part of the project)
+/Assets.zip
+*.slnx

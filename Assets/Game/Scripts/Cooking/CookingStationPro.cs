@@ -130,9 +130,11 @@ public class CookingStationPro : MonoBehaviour
 
     void SnapToSlot(ChickenPro chicken)
     {
-        chicken.SetParentAndLocal(itemSlot != null ? itemSlot : transform, new Vector3(0f, 0.16f, 0f));
+        float yaw = chicken.transform.eulerAngles.y;
+        float slotY = kind == StationKindPro.Fryer ? 0.2f : 0.05f;
+        chicken.SetParentAndLocal(itemSlot != null ? itemSlot : transform, new Vector3(0f, slotY, 0f));
         chicken.SetCollidersEnabled(true);
-        chicken.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        chicken.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
         CurrentChicken = chicken;
     }
 

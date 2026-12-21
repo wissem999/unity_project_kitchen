@@ -135,6 +135,12 @@ public static class RestaurantSetup
     // ─────────────────────────────────────────────────────────────
     // ASSETS
     // ─────────────────────────────────────────────────────────────
+    static void AddSceneIfExists(List<EditorBuildSettingsScene> scenes, string path)
+    {
+        if (File.Exists(path) || AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
+            scenes.Add(new EditorBuildSettingsScene(path, true));
+    }
+
     static void EnsureFolders()
     {
         foreach (string f in new[] { "Scenes", "Scripts", "Prefabs", "Materials", "Textures", "Audio", "Fonts", "Models", "Animations" })
@@ -1215,7 +1221,11 @@ public static class RestaurantSetup
 
         // build settings (scene GUID only exists after the scene asset is imported)
         string sceneGuid = AssetDatabase.AssetPathToGUID(ScenePath);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) { guid = string.IsNullOrEmpty(sceneGuid) ? default : new GUID(sceneGuid) } };
+        var scenes = new List<EditorBuildSettingsScene>();
+        AddSceneIfExists(scenes, "Assets/Game/Scenes/XR Menu.unity");
+        AddSceneIfExists(scenes, "Assets/Game/Scenes/vr game.unity");
+        scenes.Add(new EditorBuildSettingsScene(ScenePath, true) { guid = string.IsNullOrEmpty(sceneGuid) ? default : new GUID(sceneGuid) });
+        EditorBuildSettings.scenes = scenes.ToArray();
         AssetDatabase.SaveAssets();
 
         EditorPrefs.SetBool(SetupPrefsKey, true);

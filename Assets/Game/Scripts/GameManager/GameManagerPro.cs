@@ -20,6 +20,7 @@ public class GameManagerPro : MonoBehaviour
     public int BucketCount => bucket != null ? bucket.Count : 0;
     public bool BucketReady => bucket != null && bucket.IsReady;
     public bool GameOver { get; private set; }
+    public bool GameStarted { get; private set; } = true;
 
     public event System.Action OnStatsChanged;
     public event System.Action<string> OnNotify;
@@ -73,10 +74,15 @@ public class GameManagerPro : MonoBehaviour
 
     IEnumerator WelcomeRoutine()
     {
-        yield return new WaitForSeconds(1.2f);
+        while (!GameStarted) yield return null;
+        yield return new WaitForSeconds(0.3f);
         Notify("Welcome to the kitchen! Prepare four crispy chicken pieces.");
         ActivateNextCustomer();
     }
+
+    public void WaitForStart() { GameStarted = false; }
+
+    public void BeginGame() { GameStarted = true; }
 
     public void Notify(string message)
     {
