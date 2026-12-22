@@ -1,0 +1,31 @@
+PIZZA KITCHEN 3D - NOUVEAU PROJET UNITY COMPLET (Suivi 2)
+==========================================================
+Aucun copier-coller : c'est un projet Unity a part entiere.
+
+OUVRIR
+  1. Decompressez le zip.
+  2. Unity Hub > Add > Add project from disk > choisissez le dossier PizzaKitchen3D.
+  3. Ouvrez-le avec votre Unity 6 (acceptez la mise a niveau de version si Unity la propose).
+  4. Attendez l'import des packages (AI Navigation, Input System, UI) et la compilation.
+  5. La scene "Kitchen" se construit TOUTE SEULE (cuisine, chef, four, clients, interface).
+     Sinon : menu Pizza > Construire la scene, puis ouvrez Assets/Scenes/Kitchen.unity.
+  6. Cliquez Play.
+  (Si Unity demande de choisir le systeme d'entrees : "Both" ou "Input System" fonctionnent.)
+
+JOUER
+  WASD bouger | Q/E tourner | Espace sauter
+  1/2/3 : pate, sauce, fromage (apparaissent sur le plan de travail a gauche)
+  Clic-glisser : poser l'ingredient sur l'assiette (ordre : pate > sauce > fromage)
+  Clic sur la porte du four (a droite, derriere vous) : ouvrir / fermer
+  F : cuire (dans la zone du four, porte ouverte) | C : vue de dessus | Echap : pause
+  Puis le client au comptoir recoit la pizza.
+
+CONTENU
+  Assets/Scripts : ChefController, Ingredient, IngredientSpawner, RecipeManager, OvenDoor,
+                   OvenController, CameraSwitcher, ChefHeadBob, GameSession, Inp,
+                   CustomerManager, CustomerAI, CharacterAnimationDriver
+  Assets/Scripts/Editor/ProjectBuilder.cs : construit la scene
+  GUIDE_EVALUATION_SUIVI2.md : correspondance avec la grille + questions d'oral
+
+ATTENTION : ecrit sans Unity pour le tester. Si une erreur rouge apparait dans la Console,
+envoyez-moi son texte exact.
