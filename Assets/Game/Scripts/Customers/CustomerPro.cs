@@ -80,7 +80,10 @@ public class CustomerPro : MonoBehaviour
                 HasArrived = true;
                 if (speechBubble != null)
                 {
-                    speechBubble.text = "Hello! I would like one sandwich wrap, please!";
+                    bool sandwich = GameManagerPro.Instance != null && GameManagerPro.Instance.IsSandwichMode;
+                    speechBubble.text = sandwich
+                        ? "Hello! I would like one sandwich wrap, please!"
+                        : "Hello! I would like one bucket of fried chicken, please!";
                     speechBubble.gameObject.SetActive(true);
                 }
                 AudioPro.Play(AudioPro.Sfx.Arrive);

@@ -8,7 +8,7 @@ using TMPro;
 
 public static class SandwichIntegrationSetup
 {
-    const string VrScenePath = "Assets/Game/Scenes/vr game.unity";
+    const string VrScenePath = "Assets/Game/Scenes/SandwichWrap_VR.unity";
     const string MeatPrefabPath = "Assets/Food/Meat_Prefab.prefab";
     const string EmptyWrapPrefabPath = "Assets/Food/EmptyWrap_Prefab.prefab";
     const string VeggieCube1Path = "Assets/Food/Cube.prefab";

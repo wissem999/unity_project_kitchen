@@ -56,8 +56,6 @@ public class GameUIPro : MonoBehaviour
         SetPrompt("");
 
         Refresh();
-        if (objectiveText != null)
-            objectiveText.text = "OBJECTIVE: Cook meat, cut meat & veggies, assemble wrap, and serve!";
     }
 
     void OnDestroy()
@@ -77,11 +75,24 @@ public class GameUIPro : MonoBehaviour
 
         if (moneyText != null) moneyText.text = "MONEY: $" + gm.Money;
         if (customerText != null) customerText.text = "CUSTOMER: " + Mathf.Clamp(gm.CustomersServed + 1, 1, 2) + "/2";
-        if (preparedText != null) preparedText.text = "SANDWICHES SERVED: " + gm.CustomersServed + "/2";
-        if (bucketText != null) bucketText.text = "RECIPE: 2 Veggies + 2 Meat";
-        if (objectiveText != null)
+
+        if (gm.IsSandwichMode)
         {
-            objectiveText.text = "OBJECTIVE: Cook meat, cut meat & veggies, assemble wrap, and serve!";
+            if (preparedText != null) preparedText.text = "SANDWICHES SERVED: " + gm.CustomersServed + "/2";
+            if (bucketText != null) bucketText.text = "RECIPE: 2 Veggies + 2 Meat";
+            if (objectiveText != null)
+                objectiveText.text = "OBJECTIVE: Cook meat, cut meat & veggies, assemble wrap, and serve!";
+        }
+        else
+        {
+            if (preparedText != null) preparedText.text = "CHICKEN PREPARED: " + Mathf.Min(gm.CookedPiecesThisOrder, 4) + "/4";
+            if (bucketText != null) bucketText.text = "BUCKET: " + gm.BucketCount + "/4";
+            if (objectiveText != null)
+            {
+                objectiveText.text = gm.BucketReady
+                    ? "OBJECTIVE: Order ready — carry the bucket to the customer!"
+                    : "OBJECTIVE: Prepare 4 crispy chicken pieces and serve the customer.";
+            }
         }
     }
 
@@ -213,17 +224,19 @@ public class GameUIPro : MonoBehaviour
     {
         Time.timeScale = 1f;
         PlayerControllerPro.LockCursor(false);
-        SceneManager.LoadScene(0);
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
     public void MainMenu()
     {
         Time.timeScale = 1f;
         PlayerControllerPro.LockCursor(false);
-        if (Application.CanStreamedLevelBeLoaded("MainMenu"))
-            SceneManager.LoadScene("MainMenu");
-        else
-            SceneManager.LoadScene(0);
+        if (KitchenLevelMenuManager.Instance != null)
+        {
+            KitchenLevelMenuManager.OpenMenu();
+            return;
+        }
+        SceneManager.LoadScene(0);
     }
 
     void ShowVictory(int money)
@@ -231,8 +244,12 @@ public class GameUIPro : MonoBehaviour
         Time.timeScale = 0f;
         PlayerControllerPro.LockCursor(false);
         if (crosshair != null) crosshair.SetActive(false);
-        if (victoryPanel != null) victoryPanel.SetActive(true);
-        if (victoryMoneyText != null) victoryMoneyText.text = "Total money earned: $" + money;
-        if (victorySubText != null) victorySubText.text = "Congratulations! You successfully served both customers.";
+        // When KitchenLevelMenuManager is active, it opens the unified Level Select Menu on completion.
+        if (KitchenLevelMenuManager.Instance == null)
+        {
+            if (victoryPanel != null) victoryPanel.SetActive(true);
+            if (victoryMoneyText != null) victoryMoneyText.text = "Total money earned: $" + money;
+            if (victorySubText != null) victorySubText.text = "Congratulations! You successfully served both customers.";
+        }
     }
 }

@@ -44,6 +44,18 @@ public class XRFoodItem : MonoBehaviour
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void RegisterSceneHook()
+    {
+        DisableRayAttachMomentum();
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+    {
+        DisableRayAttachMomentum();
+    }
+
     private static void DisableRayAttachMomentum()
     {
         var attachControllers = FindObjectsByType<InteractionAttachController>(FindObjectsSortMode.None);

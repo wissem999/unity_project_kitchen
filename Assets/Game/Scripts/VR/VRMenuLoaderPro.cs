@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 public class VRMenuLoaderPro : MonoBehaviour
 {
-    public string sceneName = "vr game";
+    public string sceneName = "FriedChicken_VR";
     public Transform menuRoot;
     public float distance = 1.25f;
 
@@ -42,6 +42,11 @@ public class VRMenuLoaderPro : MonoBehaviour
 
     public void LoadGame()
     {
+        if (KitchenLevelMenuManager.Instance != null)
+        {
+            KitchenLevelMenuManager.OpenMenu();
+            return;
+        }
         SceneManager.LoadScene(sceneName);
     }
 }

@@ -17,6 +17,9 @@ public class GameManagerPro : MonoBehaviour
     public GameObject emptyWrapPrefab;
     public Vector3 wrapSpawnPosition;
 
+    public bool IsSandwichMode => emptyWrapPrefab != null
+        || SceneManager.GetActiveScene().name.IndexOf("Sandwich", System.StringComparison.OrdinalIgnoreCase) >= 0;
+
     public int Money { get; private set; }
     public int CustomersServed { get; private set; }
     public int CookedPiecesThisOrder { get; private set; }
@@ -80,7 +83,9 @@ public class GameManagerPro : MonoBehaviour
     {
         while (!GameStarted) yield return null;
         yield return new WaitForSeconds(0.3f);
-        Notify("Welcome to the kitchen! Prepare a wrap sandwich for the customer.");
+        Notify(IsSandwichMode
+            ? "Welcome to the kitchen! Prepare a wrap sandwich for the customer."
+            : "Welcome to the kitchen! Prepare four crispy chicken pieces.");
         ActivateNextCustomer();
     }
 
@@ -215,6 +220,8 @@ public class GameManagerPro : MonoBehaviour
         yield return new WaitForSeconds(1.6f);
         AudioPro.Play(AudioPro.Sfx.Win);
         OnWin?.Invoke(Money);
+        string levelTitle = IsSandwichMode ? "Sandwich Wrap Kitchen" : "Fried Chicken Kitchen";
+        KitchenLevelMenuManager.NotifyLevelCompleted(levelTitle, "You served all customers! Total earned: $" + Money);
     }
 
     public void RestartGame()
@@ -222,7 +229,7 @@ public class GameManagerPro : MonoBehaviour
         Time.timeScale = 1f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        SceneManager.LoadScene(0);
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
     public void QuitGame()
