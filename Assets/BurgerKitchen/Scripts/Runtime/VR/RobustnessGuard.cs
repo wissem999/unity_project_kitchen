@@ -43,7 +43,7 @@ namespace BurgerKitchen
             if (Time.time < next) return;
             next = Time.time + 0.5f;
 
-            foreach (Grabbable g in Object.FindObjectsByType<Grabbable>())
+            foreach (Grabbable g in Object.FindObjectsByType<Grabbable>(FindObjectsSortMode.None))
             {
                 if (g == null || !g.enabled || g.IsHeld) continue;       // posé sur une assiette ou en main : on ne touche pas
 

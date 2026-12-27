@@ -51,11 +51,11 @@ namespace BurgerKitchen
         {
             int problems = 0;
 
-            int listeners = Object.FindObjectsByType<AudioListener>().Length;
+            int listeners = Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length;
             if (listeners != 1) { problems++; Debug.LogWarning("[Diag] " + listeners + " AudioListener actifs (il en faut 1) : sons doublés ou absents."); }
 
             int mainCams = 0;
-            foreach (Camera cam in Object.FindObjectsByType<Camera>())
+            foreach (Camera cam in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
                 if (cam.enabled && cam.gameObject.activeInHierarchy && cam.CompareTag("MainCamera")) mainCams++;
             if (mainCams != 1) { problems++; Debug.LogWarning("[Diag] " + mainCams + " caméras MainCamera actives (il en faut 1) : vue ou suivi incohérent."); }
 
@@ -68,9 +68,9 @@ namespace BurgerKitchen
             if (mgr != null && Object.FindAnyObjectByType(mgr) == null)
             { problems++; Debug.LogWarning("[Diag] Aucun XR Interaction Manager : rien ne sera saisissable."); }
 
-            if (Object.FindObjectsByType<Rigidbody>().Length > 0)
+            if (Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None).Length > 0)
             {
-                foreach (Grabbable g in Object.FindObjectsByType<Grabbable>())
+                foreach (Grabbable g in Object.FindObjectsByType<Grabbable>(FindObjectsSortMode.None))
                     if (g.GetComponent<Collider>() == null && g.GetComponentInChildren<Collider>() == null)
                     { problems++; Debug.LogWarning("[Diag] " + g.name + " n'a aucun Collider : impossible à saisir.", g); }
             }
@@ -97,10 +97,10 @@ namespace BurgerKitchen
             StringBuilder sb = new StringBuilder("<b>DIAGNOSTIC VR</b>  (F1 pour fermer)\n");
             sb.AppendLine("FPS : " + fps.ToString("0") + (fps < 72f ? "  <color=orange>(< 72 : risque d'inconfort en casque)</color>" : ""));
 
-            InputDevice hmd = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            UnityEngine.XR.InputDevice hmd = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.Head);
             sb.AppendLine("Casque détecté : " + (hmd.isValid ? "<color=lime>oui</color>" : "non (simulateur ?)"));
-            sb.AppendLine("Manette G : " + (InputDevices.GetDeviceAtXRNode(XRNode.LeftHand).isValid ? "ok" : "non") +
-                          "   Manette D : " + (InputDevices.GetDeviceAtXRNode(XRNode.RightHand).isValid ? "ok" : "non"));
+            sb.AppendLine("Manette G : " + (UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.LeftHand).isValid ? "ok" : "non") +
+                          "   Manette D : " + (UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.RightHand).isValid ? "ok" : "non"));
 
             if (head != null)
             {
@@ -111,7 +111,7 @@ namespace BurgerKitchen
             sb.AppendLine("Échelle du rig : " + transform.lossyScale.ToString("F2"));
 
             int held = 0; string heldNames = "";
-            foreach (Grabbable g in Object.FindObjectsByType<Grabbable>())
+            foreach (Grabbable g in Object.FindObjectsByType<Grabbable>(FindObjectsSortMode.None))
                 if (g.IsHeld) { held++; heldNames += g.displayName + " "; }
             sb.AppendLine("Objets tenus : " + held + (held > 0 ? " (" + heldNames.Trim() + ")" : ""));
 

@@ -219,7 +219,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
 
     private bool CheckVRMenuButtonToggle()
     {
-        InputDevice leftHand = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+        UnityEngine.XR.InputDevice leftHand = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.LeftHand);
         bool pressed = false;
         if (leftHand.isValid)
         {

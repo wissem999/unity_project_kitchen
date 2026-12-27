@@ -67,7 +67,7 @@ namespace BurgerKitchen
             hud.ShowGameOver(false, 0);
 
             // Recherche de tous les distributeurs de la scène.
-            foreach (ItemDispenser d in FindObjectsByType<ItemDispenser>())
+            foreach (ItemDispenser d in FindObjectsByType<ItemDispenser>(FindObjectsSortMode.None))
                 d.ResetDispenser();
 
             CustomerSpawner spawner = FindAnyObjectByType<CustomerSpawner>();
@@ -121,7 +121,7 @@ namespace BurgerKitchen
         {
             StringBuilder sb = new StringBuilder("OBJECTIF : " + ServedCount + " / " + customersToServe + " clients servis\n\nCOMMANDES\n");
             int n = 0;
-            foreach (Customer c in FindObjectsByType<Customer>())
+            foreach (Customer c in FindObjectsByType<Customer>(FindObjectsSortMode.None))
             {
                 if (!c.IsWaiting) continue;
                 n++;
@@ -153,9 +153,9 @@ namespace BurgerKitchen
         {
             restarting = true;
 
-            foreach (Grabbable g in FindObjectsByType<Grabbable>())
+            foreach (Grabbable g in FindObjectsByType<Grabbable>(FindObjectsSortMode.None))
                 Destroy(g.gameObject);
-            foreach (Customer c in FindObjectsByType<Customer>())
+            foreach (Customer c in FindObjectsByType<Customer>(FindObjectsSortMode.None))
                 Destroy(c.gameObject);
 
             yield return null; // laisse Unity finir les Destroy avant de recréer les objets de départ

@@ -128,9 +128,9 @@ namespace BurgerKitchen.EditorTools
             avatar.rightHand = FindController(rig.transform, "right");
 
             // ---------- 3. Entrées spatiales : objets "utilisables" ----------
-            foreach (ItemDispenser d in UnityEngine.Object.FindObjectsByType<ItemDispenser>())
+            foreach (ItemDispenser d in UnityEngine.Object.FindObjectsByType<ItemDispenser>(FindObjectsSortMode.None))
                 MakeSelectable(d.gameObject, tSimple);
-            foreach (StationSwitch s in UnityEngine.Object.FindObjectsByType<StationSwitch>())
+            foreach (StationSwitch s in UnityEngine.Object.FindObjectsByType<StationSwitch>(FindObjectsSortMode.None))
                 MakeSelectable(s.gameObject, tSimple);
             CreateRestartButton(tSimple);
 
@@ -139,7 +139,7 @@ namespace BurgerKitchen.EditorTools
             if (oldSockets != null) UnityEngine.Object.DestroyImmediate(oldSockets); // évite les doublons si on relance
             Transform sockets = new GameObject("VR_Sockets").transform;
 
-            foreach (ServeSpot spot in UnityEngine.Object.FindObjectsByType<ServeSpot>())
+            foreach (ServeSpot spot in UnityEngine.Object.FindObjectsByType<ServeSpot>(FindObjectsSortMode.None))
                 MakeSocket(sockets, "Socket_" + spot.name, spot.transform.position + new Vector3(0f, 0.016f, 0f), PlateBit, tSocket);
             MakeSocket(sockets, "Socket_Montage", new Vector3(0.8f, 0.926f, -1f), PlateBit, tSocket);
             MakeKnifeRack(sockets, tSocket);
