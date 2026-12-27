@@ -13,11 +13,14 @@ using UnityEngine.InputSystem;
 #endif
 
 /// <summary>
-/// Universal Level-Select Menu & Integration Hub for all 4 Kitchen VR projects.
-/// Automatically attaches on game startup and persists across every scene:
-/// - Places an accessible "MENU / LEVELS" button in EVERY scene (Screen Overlay + VR World Space).
-/// - Lets players jump to any of the 4 integrated levels (or Hub) at any time.
-/// - Automatically opens the Level-Select Menu whenever a level is completed.
+/// Universal VR + Desktop Level-Select Menu & Integration Hub for all 4 Kitchen VR projects.
+/// - In VR scenes (XROrigin present): displays ONLY a clean 3D VR World-Space Menu + floating VR "MENU" button
+///   (no duplicate 2D overlay covering the VR view!). Every VR button responds to:
+///     1. VR Controller Ray / Poke / Trigger (XRSimpleInteractable + TrackedDeviceGraphicRaycaster)
+///     2. Direct Left-Mouse Click in Unity Game View (Physics.Raycast fallback)
+///     3. Keyboard shortcuts when open: 1 / 2 / 3 / 4 (or M / VR Left Menu button to toggle)
+/// - In non-VR Desktop scenes: displays a clean 2D Screen-Space Menu + top-right "LEVELS / MENU (M)" button.
+/// - Automatically opens the Level-Select Menu whenever any level is completed.
 /// </summary>
 public class KitchenLevelMenuManager : MonoBehaviour
 {
@@ -31,6 +34,22 @@ public class KitchenLevelMenuManager : MonoBehaviour
         public Color AccentColor;
     }
 
+    /// <summary>Attached to each 3D VR button so direct mouse clicks & VR ray hovers work reliably.</summary>
+    private sealed class VRMenuClickTarget : MonoBehaviour
+    {
+        public Action OnActivate;
+        public Image BackgroundImage;
+        public Color BaseColor;
+
+        public void SetHovered(bool hovered)
+        {
+            if (BackgroundImage == null) return;
+            BackgroundImage.color = hovered
+                ? Color.Lerp(BaseColor, Color.white, 0.25f)
+                : BaseColor;
+        }
+    }
+
     public static KitchenLevelMenuManager Instance { get; private set; }
 
     public const string HubSceneName = "XR Menu";
@@ -40,7 +59,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         new LevelDefinition
         {
             Id = "fried_chicken",
-            DisplayName = "Level 1: Fried Chicken Kitchen",
+            DisplayName = "1. Fried Chicken Kitchen",
             Subtitle = "Wissem  •  Coat, fry & serve 2 crispy chicken buckets",
             PrimaryScene = "FriedChicken_VR",
             FallbackScene = "FriedChickenRestaurant",
@@ -49,7 +68,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         new LevelDefinition
         {
             Id = "sandwich_wrap",
-            DisplayName = "Level 2: Sandwich Wrap Kitchen",
+            DisplayName = "2. Sandwich Wrap Kitchen",
             Subtitle = "Mahdi  •  Cook meat, chop veggies, assemble & serve wraps",
             PrimaryScene = "SandwichWrap_VR",
             FallbackScene = "vr game",
@@ -58,7 +77,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         new LevelDefinition
         {
             Id = "pizza_oven",
-            DisplayName = "Level 3: Pizza Oven Kitchen",
+            DisplayName = "3. Pizza Oven Kitchen",
             Subtitle = "Israa  •  Assemble dough, sauce & cheese, bake & serve pizzas",
             PrimaryScene = "Kitchen_XR",
             FallbackScene = "Kitchen",
@@ -67,7 +86,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         new LevelDefinition
         {
             Id = "burger_kitchen",
-            DisplayName = "Level 4: Burger Kitchen",
+            DisplayName = "4. Burger Kitchen",
             Subtitle = "Sara  •  Grill patties, slice toppings, fry & serve burgers",
             PrimaryScene = "BurgerKitchen",
             FallbackScene = "SampleScene",
@@ -77,7 +96,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
 
     private static readonly HashSet<string> CompletedLevelIds = new HashSet<string>();
 
-    // Screen-space UI (Desktop + XR Simulator)
+    // Screen-space UI (used ONLY in non-VR Desktop scenes)
     private GameObject screenCanvasGo;
     private GameObject screenToggleBtnGo;
     private GameObject screenMenuPanelGo;
@@ -88,9 +107,11 @@ public class KitchenLevelMenuManager : MonoBehaviour
     private GameObject screenRestartBtnGo;
     private readonly List<Text> screenLevelLabels = new List<Text>();
 
-    // World-space UI (VR headset / XR ray & direct interaction)
+    // World-space UI (used in VR scenes — single clean VR menu, zero duplicate 2D overlay)
     private GameObject worldToggleCanvasGo;
     private GameObject worldMenuCanvasGo;
+    private Canvas worldToggleCanvas;
+    private Canvas worldMenuCanvas;
     private Text worldHeaderText;
     private Text worldSubtitleText;
     private Text worldStatusText;
@@ -106,6 +127,9 @@ public class KitchenLevelMenuManager : MonoBehaviour
     private CursorLockMode savedCursorLock = CursorLockMode.None;
     private bool savedCursorVisible = true;
     private float lastToggleTime = -10f;
+    private float lastClickTime = -10f;
+    private float sceneLoadedAt;
+    private VRMenuClickTarget currentHoverTarget;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -153,13 +177,17 @@ public class KitchenLevelMenuManager : MonoBehaviour
     private void ConfigureForScene(Scene scene)
     {
         Time.timeScale = 1f;
+        sceneLoadedAt = Time.unscaledTime;
+        ClearHover();
         EnsureEventSystem();
 
         isHubScene = string.Equals(scene.name, HubSceneName, StringComparison.OrdinalIgnoreCase);
         hasXRInScene = FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>() != null
                        || FindAnyObjectByType<XRInteractionManager>() != null;
 
-        // On the Hub scene ("XR Menu"), hide the legacy single-button Start panel so our 4-level menu is front & center.
+        AssignWorldCameras();
+
+        // On the Hub scene ("XR Menu"), hide the legacy single-button Start panel so our 4-level VR menu is the only menu.
         if (isHubScene)
         {
             VRMenuLoaderPro legacyLoader = FindAnyObjectByType<VRMenuLoaderPro>();
@@ -167,7 +195,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
             {
                 legacyLoader.gameObject.SetActive(false);
             }
-            OpenMenuInternal("KITCHEN VR  —  SELECT A LEVEL", "Choose any of the 4 integrated kitchen scenes to play.", false);
+            OpenMenuInternal("KITCHEN VR  —  SELECT A LEVEL", "Point & trigger (or click / press 1-4) to choose a level.", false);
         }
         else
         {
@@ -185,21 +213,131 @@ public class KitchenLevelMenuManager : MonoBehaviour
             ToggleMenu();
         }
 
+        if (hasXRInScene)
+        {
+            AssignWorldCamerasIfMissing();
+            HandleDirectMouseClickOnVRButtons();
+        }
+
         if (menuOpen)
         {
-            if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+            HandleMenuKeyboardShortcuts();
+
+            if (!hasXRInScene && (Cursor.lockState != CursorLockMode.None || !Cursor.visible))
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
             if (hasXRInScene && worldMenuCanvasGo != null && worldMenuCanvasGo.activeSelf)
             {
-                KeepWorldMenuInFrontOfCamera();
+                // Keep smoothly centered right after scene load while XR rig settles to eye height,
+                // or re-center if the player walks far away from the floating panel.
+                if (Time.unscaledTime - sceneLoadedAt < 0.8f || isHubScene)
+                    SmoothFollowWorldMenu();
+                else
+                    KeepWorldMenuInFrontOfCamera();
             }
         }
         else if (hasXRInScene && !isHubScene && worldToggleCanvasGo != null && worldToggleCanvasGo.activeSelf)
         {
             SmoothFollowWorldToggleButton();
+        }
+    }
+
+    private void HandleDirectMouseClickOnVRButtons()
+    {
+        Camera cam = FindActiveCamera();
+        if (cam == null) return;
+
+        Vector2 mousePos;
+        bool clicked = false;
+
+#if ENABLE_INPUT_SYSTEM
+        Mouse mouse = Mouse.current;
+        if (mouse != null)
+        {
+            mousePos = mouse.position.ReadValue();
+            clicked = mouse.leftButton.wasPressedThisFrame;
+        }
+        else
+        {
+            return;
+        }
+#else
+        mousePos = Input.mousePosition;
+        clicked = Input.GetMouseButtonDown(0);
+#endif
+
+        Ray ray = cam.ScreenPointToRay(mousePos);
+        RaycastHit[] hits = Physics.RaycastAll(ray, 12f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+
+        VRMenuClickTarget bestTarget = null;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < hits.Length; i++)
+        {
+            VRMenuClickTarget target = hits[i].collider != null
+                ? hits[i].collider.GetComponent<VRMenuClickTarget>()
+                : null;
+            if (target != null && target.gameObject.activeInHierarchy && hits[i].distance < bestDist)
+            {
+                bestDist = hits[i].distance;
+                bestTarget = target;
+            }
+        }
+
+        if (bestTarget != currentHoverTarget)
+        {
+            if (currentHoverTarget != null) currentHoverTarget.SetHovered(false);
+            currentHoverTarget = bestTarget;
+            if (currentHoverTarget != null) currentHoverTarget.SetHovered(true);
+        }
+
+        if (clicked && bestTarget != null && Time.unscaledTime - lastClickTime > 0.2f)
+        {
+            lastClickTime = Time.unscaledTime;
+            bestTarget.OnActivate?.Invoke();
+        }
+    }
+
+    private void ClearHover()
+    {
+        if (currentHoverTarget != null)
+        {
+            currentHoverTarget.SetHovered(false);
+            currentHoverTarget = null;
+        }
+    }
+
+    private void HandleMenuKeyboardShortcuts()
+    {
+        int chosen = -1;
+        bool hub = false;
+
+#if ENABLE_INPUT_SYSTEM
+        Keyboard kb = Keyboard.current;
+        if (kb != null)
+        {
+            if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) chosen = 0;
+            else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) chosen = 1;
+            else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) chosen = 2;
+            else if (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) chosen = 3;
+            else if (kb.digit0Key.wasPressedThisFrame || kb.numpad0Key.wasPressedThisFrame) hub = true;
+        }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) chosen = 0;
+        else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) chosen = 1;
+        else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) chosen = 2;
+        else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) chosen = 3;
+        else if (Input.GetKeyDown(KeyCode.Alpha0) || Input.GetKeyDown(KeyCode.Keypad0)) hub = true;
+#endif
+
+        if (chosen >= 0 && chosen < Levels.Length)
+        {
+            LoadSceneInternal(Levels[chosen].PrimaryScene, Levels[chosen].FallbackScene);
+        }
+        else if (hub && !isHubScene)
+        {
+            LoadSceneInternal(HubSceneName, null);
         }
     }
 
@@ -249,7 +387,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         else
         {
             string currentName = GetFriendlySceneName(SceneManager.GetActiveScene().name);
-            Instance.OpenMenuInternal("LEVEL SELECT MENU", "Currently in: " + currentName + "  •  Choose any level below", false);
+            Instance.OpenMenuInternal("LEVEL SELECT MENU", "In: " + currentName + "  •  Trigger, click, or press 1-4", false);
         }
     }
 
@@ -259,7 +397,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         if (Instance == null) return;
         string h = string.IsNullOrEmpty(header) ? "LEVEL SELECT MENU" : header;
         string s = string.IsNullOrEmpty(subtitle)
-            ? "Currently in: " + GetFriendlySceneName(SceneManager.GetActiveScene().name)
+            ? "In: " + GetFriendlySceneName(SceneManager.GetActiveScene().name) + "  •  Trigger, click, or press 1-4"
             : subtitle;
         Instance.OpenMenuInternal(h, s, false);
     }
@@ -328,6 +466,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
     private void CloseMenuInternal(bool restoreCursor)
     {
         menuOpen = false;
+        ClearHover();
         if (restoreCursor)
         {
             Cursor.lockState = savedCursorLock;
@@ -356,8 +495,11 @@ public class KitchenLevelMenuManager : MonoBehaviour
                 worldLevelLabels[i].text = label;
         }
 
-        if (screenToggleBtnGo != null) screenToggleBtnGo.SetActive(!isHubScene);
-        if (screenMenuPanelGo != null) screenMenuPanelGo.SetActive(menuOpen);
+        // IMPORTANT: In VR scenes show ONLY the 3D VR World-Space UI (never overlap a 2D menu on top!).
+        // In non-VR Desktop scenes show ONLY the 2D Screen-Space UI.
+        bool showScreenUI = !hasXRInScene;
+        if (screenToggleBtnGo != null) screenToggleBtnGo.SetActive(showScreenUI && !isHubScene);
+        if (screenMenuPanelGo != null) screenMenuPanelGo.SetActive(showScreenUI && menuOpen);
         if (screenResumeBtnGo != null) screenResumeBtnGo.SetActive(!isHubScene);
         if (screenRestartBtnGo != null) screenRestartBtnGo.SetActive(!isHubScene);
 
@@ -377,7 +519,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
 
         if (string.IsNullOrEmpty(target))
         {
-            string msg = "Scene '" + primaryScene + "' is not in Build Settings yet.\nRun menu: Kitchen Integration > Setup & Verify All 4 Levels";
+            string msg = "Scene '" + primaryScene + "' is not in Build Settings yet.\nRun top menu: Kitchen Integration > Setup & Verify All 4 Levels";
             Debug.LogWarning("[KitchenLevelMenu] " + msg);
             if (screenStatusText != null) screenStatusText.text = msg;
             if (worldStatusText != null) worldStatusText.text = msg;
@@ -386,6 +528,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
 
         Time.timeScale = 1f;
         menuOpen = false;
+        ClearHover();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         RefreshUIState();
@@ -405,6 +548,22 @@ public class KitchenLevelMenuManager : MonoBehaviour
         return null;
     }
 
+    private void AssignWorldCameras()
+    {
+        Camera cam = FindActiveCamera();
+        if (worldToggleCanvas != null) worldToggleCanvas.worldCamera = cam;
+        if (worldMenuCanvas != null) worldMenuCanvas.worldCamera = cam;
+    }
+
+    private void AssignWorldCamerasIfMissing()
+    {
+        if ((worldMenuCanvas != null && worldMenuCanvas.worldCamera == null)
+            || (worldToggleCanvas != null && worldToggleCanvas.worldCamera == null))
+        {
+            AssignWorldCameras();
+        }
+    }
+
     private void SnapWorldMenuInFrontOfCamera()
     {
         if (worldMenuCanvasGo == null) return;
@@ -416,9 +575,27 @@ public class KitchenLevelMenuManager : MonoBehaviour
         if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
         forward.Normalize();
 
-        Vector3 pos = cam.transform.position + forward * 1.65f;
-        pos.y = Mathf.Max(0.95f, cam.transform.position.y - 0.05f);
+        Vector3 pos = cam.transform.position + forward * 1.55f;
+        pos.y = cam.transform.position.y - 0.04f;
         worldMenuCanvasGo.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(forward, Vector3.up));
+    }
+
+    private void SmoothFollowWorldMenu()
+    {
+        if (worldMenuCanvasGo == null) return;
+        Camera cam = FindActiveCamera();
+        if (cam == null) return;
+
+        Vector3 forward = cam.transform.forward;
+        forward.y = 0f;
+        if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+        forward.Normalize();
+
+        Vector3 targetPos = cam.transform.position + forward * 1.55f;
+        targetPos.y = cam.transform.position.y - 0.04f;
+        float t = Mathf.Clamp01(Time.unscaledDeltaTime * 6f);
+        worldMenuCanvasGo.transform.position = Vector3.Lerp(worldMenuCanvasGo.transform.position, targetPos, t);
+        worldMenuCanvasGo.transform.rotation = Quaternion.Slerp(worldMenuCanvasGo.transform.rotation, Quaternion.LookRotation(forward, Vector3.up), t);
     }
 
     private void KeepWorldMenuInFrontOfCamera()
@@ -428,7 +605,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         if (cam == null) return;
 
         Vector3 toMenu = worldMenuCanvasGo.transform.position - cam.transform.position;
-        if (toMenu.sqrMagnitude > 16f || toMenu.sqrMagnitude < 0.25f)
+        if (toMenu.sqrMagnitude > 14f || toMenu.sqrMagnitude < 0.25f)
         {
             SnapWorldMenuInFrontOfCamera();
         }
@@ -446,7 +623,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         forward.Normalize();
         Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
 
-        Vector3 targetPos = cam.transform.position + forward * 1.35f + right * 0.58f + Vector3.up * 0.28f;
+        Vector3 targetPos = cam.transform.position + forward * 1.35f + right * 0.56f + Vector3.up * 0.28f;
         worldToggleCanvasGo.transform.SetPositionAndRotation(targetPos, Quaternion.LookRotation(targetPos - cam.transform.position, Vector3.up));
     }
 
@@ -462,7 +639,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         forward.Normalize();
         Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
 
-        Vector3 targetPos = cam.transform.position + forward * 1.35f + right * 0.58f + Vector3.up * 0.28f;
+        Vector3 targetPos = cam.transform.position + forward * 1.35f + right * 0.56f + Vector3.up * 0.28f;
         float t = Mathf.Clamp01(Time.unscaledDeltaTime * 3.5f);
         worldToggleCanvasGo.transform.position = Vector3.Lerp(worldToggleCanvasGo.transform.position, targetPos, t);
         Quaternion targetRot = Quaternion.LookRotation(worldToggleCanvasGo.transform.position - cam.transform.position, Vector3.up);
@@ -480,13 +657,21 @@ public class KitchenLevelMenuManager : MonoBehaviour
             es = go.GetComponent<EventSystem>();
         }
 
-        if (es.GetComponent<XRUIInputModule>() == null && es.GetComponent<BaseInputModule>() == null)
+        XRUIInputModule xrUi = es.GetComponent<XRUIInputModule>();
+        if (xrUi == null && es.GetComponent<BaseInputModule>() == null)
         {
-            es.gameObject.AddComponent<XRUIInputModule>();
+            xrUi = es.gameObject.AddComponent<XRUIInputModule>();
+        }
+
+        if (xrUi != null)
+        {
+            xrUi.enableMouseInput = true;
+            xrUi.enableTouchInput = true;
+            xrUi.enableXRInput = true;
         }
     }
 
-    // ==================== SCREEN-SPACE UI BUILDER ====================
+    // ==================== SCREEN-SPACE UI BUILDER (DESKTOP ONLY) ====================
 
     private void BuildScreenUI()
     {
@@ -502,7 +687,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
-        // 1. Always-visible Top-Right "LEVELS / MENU (M)" button
+        // Top-right "LEVELS / MENU (M)" button (desktop scenes only)
         screenToggleBtnGo = CreateButton(
             screenCanvasGo.transform,
             "ToggleLevelsMenuButton",
@@ -519,7 +704,6 @@ public class KitchenLevelMenuManager : MonoBehaviour
         toggleRt.pivot = new Vector2(1f, 1f);
         toggleRt.anchoredPosition = new Vector2(-24f, -24f);
 
-        // 2. Full-screen dim backdrop + centered Level Select card
         screenMenuPanelGo = new GameObject("LevelSelectOverlay", typeof(RectTransform), typeof(Image));
         screenMenuPanelGo.transform.SetParent(screenCanvasGo.transform, false);
         RectTransform overlayRt = screenMenuPanelGo.GetComponent<RectTransform>();
@@ -546,11 +730,11 @@ public class KitchenLevelMenuManager : MonoBehaviour
 
     private void BuildWorldUI()
     {
-        // 1. Floating World-Space "MENU" button for VR ray / controller selection
+        // 1. Floating World-Space "LEVELS MENU" button for VR scenes
         worldToggleCanvasGo = new GameObject("KitchenIntegration_VRMenuButtonCanvas", typeof(Canvas), typeof(GraphicRaycaster), typeof(TrackedDeviceGraphicRaycaster));
         worldToggleCanvasGo.transform.SetParent(transform, false);
-        Canvas toggleCanvas = worldToggleCanvasGo.GetComponent<Canvas>();
-        toggleCanvas.renderMode = RenderMode.WorldSpace;
+        worldToggleCanvas = worldToggleCanvasGo.GetComponent<Canvas>();
+        worldToggleCanvas.renderMode = RenderMode.WorldSpace;
         RectTransform tRt = worldToggleCanvasGo.GetComponent<RectTransform>();
         tRt.sizeDelta = new Vector2(260f, 72f);
         worldToggleCanvasGo.transform.localScale = Vector3.one * 0.0012f;
@@ -561,20 +745,20 @@ public class KitchenLevelMenuManager : MonoBehaviour
         GameObject vrToggleBtn = CreateButton(
             worldToggleCanvasGo.transform,
             "VR_OpenMenuButton",
-            "LEVELS MENU",
+            "LEVELS MENU (M)",
             new Color(0.13f, 0.34f, 0.62f, 0.95f),
             new Vector2(250f, 64f),
-            24,
+            22,
             ToggleMenu,
             out _
         );
-        AttachXRButtonCollider(vrToggleBtn, new Vector3(250f, 64f, 18f), ToggleMenu);
+        AttachXRButtonCollider(vrToggleBtn, new Vector3(250f, 64f, 24f), ToggleMenu);
 
         // 2. Floating World-Space Level Select Menu Panel
         worldMenuCanvasGo = new GameObject("KitchenIntegration_VRMenuCanvas", typeof(Canvas), typeof(GraphicRaycaster), typeof(TrackedDeviceGraphicRaycaster));
         worldMenuCanvasGo.transform.SetParent(transform, false);
-        Canvas menuCanvas = worldMenuCanvasGo.GetComponent<Canvas>();
-        menuCanvas.renderMode = RenderMode.WorldSpace;
+        worldMenuCanvas = worldMenuCanvasGo.GetComponent<Canvas>();
+        worldMenuCanvas.renderMode = RenderMode.WorldSpace;
         RectTransform mRt = worldMenuCanvasGo.GetComponent<RectTransform>();
         mRt.sizeDelta = new Vector2(820f, 700f);
         worldMenuCanvasGo.transform.localScale = Vector3.one * 0.0015f;
@@ -610,7 +794,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         headerText = CreateText(parent, "Header", "KITCHEN VR — SELECT A LEVEL", 32, FontStyle.Bold, Color.white,
             new Vector2(0f, 295f), new Vector2(760f, 54f));
 
-        subtitleText = CreateText(parent, "Subtitle", "Choose any of the 4 integrated kitchen scenes.", 19, FontStyle.Normal,
+        subtitleText = CreateText(parent, "Subtitle", "Point & trigger, click with mouse, or press 1-4.", 19, FontStyle.Normal,
             new Color(0.82f, 0.87f, 0.95f, 1f), new Vector2(0f, 238f), new Vector2(760f, 58f));
 
         float startY = 148f;
@@ -636,17 +820,17 @@ public class KitchenLevelMenuManager : MonoBehaviour
             levelLabels.Add(lbl);
 
             if (addXRInteractables)
-                AttachXRButtonCollider(btn, new Vector3(700f, 80f, 16f), onClick);
+                AttachXRButtonCollider(btn, new Vector3(700f, 80f, 24f), onClick);
         }
 
-        // Bottom row: Restart | Main Hub | Resume
+        // Bottom row: Restart | Main Hub | Close Menu
         restartBtn = CreateButton(
             parent, "Btn_Restart", "Restart Level",
             new Color(0.28f, 0.30f, 0.38f, 1f), new Vector2(215f, 58f), 20,
             RestartCurrentLevel, out _
         );
         restartBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(-240f, -242f);
-        if (addXRInteractables) AttachXRButtonCollider(restartBtn, new Vector3(215f, 58f, 16f), RestartCurrentLevel);
+        if (addXRInteractables) AttachXRButtonCollider(restartBtn, new Vector3(215f, 58f, 24f), RestartCurrentLevel);
 
         GameObject hubBtn = CreateButton(
             parent, "Btn_Hub", "Main Menu Hub",
@@ -654,7 +838,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
             () => LoadSceneInternal(HubSceneName, null), out _
         );
         hubBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -242f);
-        if (addXRInteractables) AttachXRButtonCollider(hubBtn, new Vector3(215f, 58f, 16f), () => LoadSceneInternal(HubSceneName, null));
+        if (addXRInteractables) AttachXRButtonCollider(hubBtn, new Vector3(215f, 58f, 24f), () => LoadSceneInternal(HubSceneName, null));
 
         resumeBtn = CreateButton(
             parent, "Btn_Resume", "Close Menu",
@@ -662,7 +846,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
             () => CloseMenuInternal(true), out _
         );
         resumeBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(240f, -242f);
-        if (addXRInteractables) AttachXRButtonCollider(resumeBtn, new Vector3(215f, 58f, 16f), () => CloseMenuInternal(true));
+        if (addXRInteractables) AttachXRButtonCollider(resumeBtn, new Vector3(215f, 58f, 24f), () => CloseMenuInternal(true));
 
         statusText = CreateText(parent, "Status", "", 16, FontStyle.Italic,
             new Color(1f, 0.72f, 0.35f, 1f), new Vector2(0f, -304f), new Vector2(760f, 48f));
@@ -732,10 +916,21 @@ public class KitchenLevelMenuManager : MonoBehaviour
         col.size = boxSize;
         col.isTrigger = true;
 
+        VRMenuClickTarget clickTarget = buttonGo.AddComponent<VRMenuClickTarget>();
+        clickTarget.OnActivate = onSelect;
+        clickTarget.BackgroundImage = buttonGo.GetComponent<Image>();
+        clickTarget.BaseColor = clickTarget.BackgroundImage != null ? clickTarget.BackgroundImage.color : Color.white;
+
         XRSimpleInteractable interactable = buttonGo.AddComponent<XRSimpleInteractable>();
+        interactable.hoverEntered.AddListener((HoverEnterEventArgs _) => clickTarget.SetHovered(true));
+        interactable.hoverExited.AddListener((HoverExitEventArgs _) => clickTarget.SetHovered(false));
         interactable.selectEntered.AddListener((SelectEnterEventArgs _) =>
         {
-            onSelect?.Invoke();
+            if (Time.unscaledTime - lastClickTime > 0.2f)
+            {
+                lastClickTime = Time.unscaledTime;
+                onSelect?.Invoke();
+            }
         });
     }
 
