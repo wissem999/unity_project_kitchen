@@ -76,23 +76,45 @@ public class GameUIPro : MonoBehaviour
         if (moneyText != null) moneyText.text = "MONEY: $" + gm.Money;
         if (customerText != null) customerText.text = "CUSTOMER: " + Mathf.Clamp(gm.CustomersServed + 1, 1, 2) + "/2";
 
-        if (gm.IsSandwichMode)
+        switch (gm.ActiveDishMode)
         {
-            if (preparedText != null) preparedText.text = "SANDWICHES SERVED: " + gm.CustomersServed + "/2";
-            if (bucketText != null) bucketText.text = "RECIPE: 2 Veggies + 2 Meat";
-            if (objectiveText != null)
-                objectiveText.text = "OBJECTIVE: Cook meat, cut meat & veggies, assemble wrap, and serve!";
-        }
-        else
-        {
-            if (preparedText != null) preparedText.text = "CHICKEN PREPARED: " + Mathf.Min(gm.CookedPiecesThisOrder, 4) + "/4";
-            if (bucketText != null) bucketText.text = "BUCKET: " + gm.BucketCount + "/4";
-            if (objectiveText != null)
-            {
-                objectiveText.text = gm.BucketReady
-                    ? "OBJECTIVE: Order ready — carry the bucket to the customer!"
-                    : "OBJECTIVE: Prepare 4 crispy chicken pieces and serve the customer.";
-            }
+            case KitchenDishMode.SandwichWrap:
+                if (preparedText != null) preparedText.text = "SANDWICHES SERVED: " + gm.CustomersServed + "/2";
+                if (bucketText != null) bucketText.text = "RECIPE: 2 Veggies + 2 Meat";
+                if (objectiveText != null)
+                    objectiveText.text = "OBJECTIVE: Cook meat, cut meat & veggies, assemble wrap, and serve!";
+                break;
+
+            case KitchenDishMode.PizzaOven:
+                if (preparedText != null) preparedText.text = "PIZZAS SERVED: " + gm.CustomersServed + "/2";
+                if (bucketText != null)
+                    bucketText.text = string.IsNullOrEmpty(gm.CurrentRecipeStatus)
+                        ? "RECIPE: Dough -> Sauce -> Cheese -> Oven"
+                        : gm.CurrentRecipeStatus;
+                if (objectiveText != null)
+                    objectiveText.text = "OBJECTIVE: Assemble Dough, Sauce & Cheese on plate, bake in oven, and serve!";
+                break;
+
+            case KitchenDishMode.BurgerKitchen:
+                if (preparedText != null) preparedText.text = "BURGERS SERVED: " + gm.CustomersServed + "/2";
+                if (bucketText != null)
+                    bucketText.text = string.IsNullOrEmpty(gm.CurrentRecipeStatus)
+                        ? "RECIPE: Bun -> Cooked Patty -> Cheese -> Tomato -> Top Bun"
+                        : gm.CurrentRecipeStatus;
+                if (objectiveText != null)
+                    objectiveText.text = "OBJECTIVE: Grill patty, slice tomato, stack burger on plate, and serve!";
+                break;
+
+            default:
+                if (preparedText != null) preparedText.text = "CHICKEN PREPARED: " + Mathf.Min(gm.CookedPiecesThisOrder, 4) + "/4";
+                if (bucketText != null) bucketText.text = "BUCKET: " + gm.BucketCount + "/4";
+                if (objectiveText != null)
+                {
+                    objectiveText.text = gm.BucketReady
+                        ? "OBJECTIVE: Order ready — carry the bucket to the customer!"
+                        : "OBJECTIVE: Prepare 4 crispy chicken pieces and serve the customer.";
+                }
+                break;
         }
     }
 

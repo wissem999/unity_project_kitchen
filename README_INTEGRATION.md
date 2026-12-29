@@ -1,35 +1,49 @@
-# Unified Kitchen VR Project (All 4 Branches Integrated)
+# Unified Kitchen VR Project — `integration2` (4 Kitchens, 1 Cohesive VR Game)
 
-This project combines all 4 branches from `wissem999/unity_project_kitchen` into a single Unity 6 (URP + XR Interaction Toolkit 3.6.1) project with a universal **Level Select Menu** across every scene.
+This branch (`integration2`) unifies all 4 team kitchens into **one cohesive Unity 6 VR game** (URP + OpenXR + XR Interaction Toolkit `3.6.1`):
+- **Same Restaurant Kitchen Decor** (`CuteMagic_Room`), lighting, Prep Table, Serve Counter, Trash Bin, and HUD (`GameUIPro`) across **all 4 levels**.
+- **Same Humanoid Customer Avatars** (`CustomerPro` + `CharacterRigPro`) walking in, ordering each kitchen's dish, celebrating, and leaving across **all 4 levels**.
+- **Full 20/20 VR Validation Suite** active in **all 4 levels**:
+  - **XR Grab (`XRGrabInteractable`)** on all food items & tools
+  - **Real XRI Sockets (`XRSocketInteractor`)** on cooking stations, assembly plates, oven, grill, cutting board, bucket, and customer serve zones
+  - **Teleportation (`TeleportationArea` + `TeleportationProvider`)** + continuous movement
+  - **VR Comfort (`UnifiedVRComfortPro`)**: Dynamic Tunneling Vignette (`V`), Snap/Smooth Turn (`B`), Seated/Standing posture (`H`), also toggleable directly inside the VR Menu
+  - **OpenXR Haptic Feedback (`UnifiedVRHapticsPro`)**: tactile impulses on hover, grab, socket snap, cooking, slicing, serving, errors, and VR menu clicks
+  - **Robustness Guard (`UnifiedVRRobustnessPro`)**: automatically returns dropped/out-of-bounds items to the counter
+  - **Live Diagnostics (`UnifiedVRDiagnosticsPro`)**: press **`F1`** anytime for live FPS, XR tracking, comfort, haptics, and XRI socket stats
+- **Complete AA4/AA5/AA6 Written Defense:** see [Docs/FICHE_VALIDATION_FINALE.md](Docs/FICHE_VALIDATION_FINALE.md) and [Docs/ARCHITECTURE_AND_PROJECT_STRUCTURE.md](Docs/ARCHITECTURE_AND_PROJECT_STRUCTURE.md).
 
-## Included Scenes & Levels
+## Unified Scenes (All in `Assets/Game/Scenes/`)
 
-| # | Level | Branch / Author | Scene Path |
-|---|---|---|---|
-| 0 | **Main Menu Hub** | Integrated Hub | `Assets/Game/Scenes/XR Menu.unity` |
-| 1 | **Fried Chicken Kitchen** | `wissem` | `Assets/Game/Scenes/FriedChicken_VR.unity` |
-| 2 | **Sandwich Wrap Kitchen** | `feat/sandwich-mahdi` | `Assets/Game/Scenes/SandwichWrap_VR.unity` |
-| 3 | **Pizza Oven Kitchen** | `israa` | `Assets/PizzaKitchen/Scenes/Kitchen_XR.unity` |
-| 4 | **Burger Kitchen** | `sara` | `Assets/BurgerKitchen/Scenes/BurgerKitchen.unity` |
+| # | Level | Author | Scene Path | Cooking Mechanics |
+|---|---|---|---|---|
+| 0 | **Main Menu Hub** | Integrated | `Assets/Game/Scenes/XR Menu.unity` | 3D VR Level-Select + Comfort/Haptics bar |
+| 1 | **Fried Chicken Kitchen** | Wissem | `Assets/Game/Scenes/FriedChicken_VR.unity` | Flour → Egg → Breadcrumbs → Deep Fryer → Bucket |
+| 2 | **Sandwich Wrap Kitchen** | Mahdi | `Assets/Game/Scenes/SandwichWrap_VR.unity` | Pan-cook Meat → Chop Meat & Veggies → Assemble Wrap |
+| 3 | **Pizza Oven Kitchen** | Israa | `Assets/Game/Scenes/PizzaOven_VR.unity` | Dough → Tomato Sauce → Cheese on Plate → Bake in Oven (4s) |
+| 4 | **Burger Kitchen** | Sara | `Assets/Game/Scenes/BurgerKitchen_VR.unity` | Grill Patty (3.5s) → Slice Tomato (Knife/`F`) → Stack 5-layer Cheeseburger |
 
-Bonus desktop scenes also included: `Assets/PizzaKitchen/Scenes/Kitchen.unity` and `Assets/Game/Scenes/FriedChickenRestaurant.unity`.
+## First-Time Setup in Unity (`6000.6.1f1`)
 
-## First-Time Setup in Unity
+1. Pull and switch to `integration2`:
+   ```powershell
+   Set-Location "C:\aprojects\unity\integrated_kitchen"
+   git fetch origin
+   git checkout -B integration2 origin/integration2
+   ```
+2. Open the project in **Unity `6000.6.1f1`** and wait for compilation.
+3. On first open, `KitchenIntegrationSetup` automatically runs **`UnifiedKitchenSceneBuilder`** to generate `PizzaOven_VR.unity` and `BurgerKitchen_VR.unity` from the master restaurant template, upgrade `FriedChicken_VR.unity` and `SandwichWrap_VR.unity` with real `XRSocketInteractor` + Teleportation, and configure Build Settings.
+   - You can also run anytime from the top menu:
+     - **`Kitchen Integration → 1. Build & Unify All 4 Kitchens`**
+     - **`Kitchen Integration → 2. Verify All 4 Kitchens (20/20 Rubric Audit)`**
+4. Press **Play** in `Assets/Game/Scenes/XR Menu.unity`!
 
-1. Open this folder in **Unity 6 (`6000.6.x`)**.
-2. Wait for packages & scripts to compile.
-3. On first open, `KitchenIntegrationSetup` runs automatically to:
-   - Generate Sara's `BurgerKitchen.unity` (prefabs, materials, customer Animator, NavMesh, and XR setup).
-   - Register all 4 levels + Main Menu Hub in **File → Build Profiles / Build Settings**.
-   - Open `Assets/Game/Scenes/XR Menu.unity`.
-   - *(You can also run this manually anytime via top menu: **Kitchen Integration → Setup & Verify All 4 Levels**.)*
-4. Press **Play**!
+## Controls Quick Reference (VR Headset + XR Simulator)
 
-## How the Universal Level Menu Works
-
-- **Open Menu from ANY scene:**
-  - Click the top-right **"LEVELS / MENU (M)"** button on screen (Desktop / XR Simulator), **or**
-  - Point & click the floating VR **"LEVELS MENU"** world-space button, **or**
-  - Press **`M`** / **`F2`** on the keyboard, **or** press the **Left VR Controller Menu / Secondary button**.
-- **Automatic Menu on Level Completion:**
-  - Finishing **Level 1 (Fried Chicken)**, **Level 2 (Sandwich Wrap)**, **Level 3 (Pizza Oven)**, or **Level 4 (Burger Kitchen)** automatically displays the **LEVEL COMPLETE** Level Select Menu so players can immediately pick the next level or replay.
+- **`M` / `F2` / Left VR Menu Button** — Open / Close Universal Level Select & Comfort Menu
+- **`1`–`4`** (while menu open) — Jump directly to Level 1–4 (`0` = Main Hub)
+- **`F`** — Simulator shortcut for slicing tomato on Burger Board / baking Raw Pizza in Oven
+- **`V`** — Toggle Tunneling Comfort Vignette ON/OFF
+- **`B`** — Toggle Snap Turn / Smooth Turn
+- **`H`** — Toggle Standing / Seated ergonomic height
+- **`F1`** — Toggle Live VR Diagnostics & Rubric Health Overlay

@@ -48,7 +48,32 @@ public class CustomerServeSocketPro : MonoBehaviour
         GameManagerPro manager = GameManagerPro.Instance;
         if (manager == null) return;
 
-        // Check for FilledSandwich first
+        // Check for Unified Pizza or Burger finished dish first
+        UnifiedDishItemPro dishItem = other.GetComponentInParent<UnifiedDishItemPro>();
+        if (dishItem != null && !dishItem.consumed)
+        {
+            if (dishItem.IsHeld) return;
+            if (dishItem.kind == DishItemKind.BakedPizza)
+            {
+                if (manager.TryServeDish(dishItem.gameObject, "Baked Pizza"))
+                    dishItem.MarkConsumed();
+                return;
+            }
+            if (dishItem.kind == DishItemKind.CompletedBurger)
+            {
+                if (manager.TryServeDish(dishItem.gameObject, "Cheeseburger"))
+                    dishItem.MarkConsumed();
+                return;
+            }
+            if (dishItem.kind == DishItemKind.RawPizza)
+            {
+                UnifiedVRHapticsPro.PulseError();
+                manager.Notify("The pizza is still raw! Bake it in the oven first.");
+                return;
+            }
+        }
+
+        // Check for FilledSandwich
         Transform root = other.transform.root;
         GameObject sandwichObj = other.name.Contains("FilledSandwich") ? other.gameObject
             : (root != null && root.name.Contains("FilledSandwich") ? root.gameObject : null);

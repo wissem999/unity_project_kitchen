@@ -80,10 +80,24 @@ public class CustomerPro : MonoBehaviour
                 HasArrived = true;
                 if (speechBubble != null)
                 {
-                    bool sandwich = GameManagerPro.Instance != null && GameManagerPro.Instance.IsSandwichMode;
-                    speechBubble.text = sandwich
-                        ? "Hello! I would like one sandwich wrap, please!"
-                        : "Hello! I would like one bucket of fried chicken, please!";
+                    KitchenDishMode mode = GameManagerPro.Instance != null
+                        ? GameManagerPro.Instance.ActiveDishMode
+                        : KitchenDishMode.FriedChicken;
+                    switch (mode)
+                    {
+                        case KitchenDishMode.SandwichWrap:
+                            speechBubble.text = "Hello! I would like one sandwich wrap, please!";
+                            break;
+                        case KitchenDishMode.PizzaOven:
+                            speechBubble.text = "Hello! I would like one fresh baked pizza, please!";
+                            break;
+                        case KitchenDishMode.BurgerKitchen:
+                            speechBubble.text = "Hello! I would like one juicy cheeseburger, please!";
+                            break;
+                        default:
+                            speechBubble.text = "Hello! I would like one bucket of fried chicken, please!";
+                            break;
+                    }
                     speechBubble.gameObject.SetActive(true);
                 }
                 AudioPro.Play(AudioPro.Sfx.Arrive);

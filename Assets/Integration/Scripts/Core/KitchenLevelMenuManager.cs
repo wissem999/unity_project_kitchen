@@ -79,17 +79,17 @@ public class KitchenLevelMenuManager : MonoBehaviour
             Id = "pizza_oven",
             DisplayName = "3. Pizza Oven Kitchen",
             Subtitle = "Israa  •  Assemble dough, sauce & cheese, bake & serve pizzas",
-            PrimaryScene = "Kitchen_XR",
-            FallbackScene = "Kitchen",
+            PrimaryScene = "PizzaOven_VR",
+            FallbackScene = "Kitchen_XR",
             AccentColor = new Color(0.80f, 0.24f, 0.22f, 1f)
         },
         new LevelDefinition
         {
             Id = "burger_kitchen",
             DisplayName = "4. Burger Kitchen",
-            Subtitle = "Sara  •  Grill patties, slice toppings, fry & serve burgers",
-            PrimaryScene = "BurgerKitchen",
-            FallbackScene = "SampleScene",
+            Subtitle = "Sara  •  Grill patties, slice tomato, stack & serve burgers",
+            PrimaryScene = "BurgerKitchen_VR",
+            FallbackScene = "BurgerKitchen",
             AccentColor = new Color(0.22f, 0.48f, 0.84f, 1f)
         }
     };
@@ -106,6 +106,9 @@ public class KitchenLevelMenuManager : MonoBehaviour
     private GameObject screenResumeBtnGo;
     private GameObject screenRestartBtnGo;
     private readonly List<Text> screenLevelLabels = new List<Text>();
+    private Text screenVignetteLabel;
+    private Text screenTurnLabel;
+    private Text screenHapticsLabel;
 
     // World-space UI (used in VR scenes — single clean VR menu, zero duplicate 2D overlay)
     private GameObject worldToggleCanvasGo;
@@ -118,6 +121,9 @@ public class KitchenLevelMenuManager : MonoBehaviour
     private GameObject worldResumeBtnGo;
     private GameObject worldRestartBtnGo;
     private readonly List<Text> worldLevelLabels = new List<Text>();
+    private Text worldVignetteLabel;
+    private Text worldTurnLabel;
+    private Text worldHapticsLabel;
 
     private Font uiFont;
     private bool menuOpen;
@@ -507,6 +513,17 @@ public class KitchenLevelMenuManager : MonoBehaviour
         if (worldMenuCanvasGo != null) worldMenuCanvasGo.SetActive(hasXRInScene && menuOpen);
         if (worldResumeBtnGo != null) worldResumeBtnGo.SetActive(!isHubScene);
         if (worldRestartBtnGo != null) worldRestartBtnGo.SetActive(!isHubScene);
+
+        string vigTxt = "Vignette: " + (UnifiedVRComfortPro.VignetteEnabled ? "ON" : "OFF");
+        string turnTxt = "Turn: " + (UnifiedVRComfortPro.SnapTurnEnabled ? "SNAP" : "SMOOTH");
+        string hapTxt = "Haptics: " + (UnifiedVRHapticsPro.HapticsEnabled ? "ON" : "OFF");
+
+        if (screenVignetteLabel != null) screenVignetteLabel.text = vigTxt;
+        if (screenTurnLabel != null) screenTurnLabel.text = turnTxt;
+        if (screenHapticsLabel != null) screenHapticsLabel.text = hapTxt;
+        if (worldVignetteLabel != null) worldVignetteLabel.text = vigTxt;
+        if (worldTurnLabel != null) worldTurnLabel.text = turnTxt;
+        if (worldHapticsLabel != null) worldHapticsLabel.text = hapTxt;
     }
 
     private void LoadSceneInternal(string primaryScene, string fallbackScene)
@@ -719,11 +736,12 @@ public class KitchenLevelMenuManager : MonoBehaviour
         cardRt.anchorMin = new Vector2(0.5f, 0.5f);
         cardRt.anchorMax = new Vector2(0.5f, 0.5f);
         cardRt.pivot = new Vector2(0.5f, 0.5f);
-        cardRt.sizeDelta = new Vector2(820f, 700f);
+        cardRt.sizeDelta = new Vector2(820f, 770f);
         card.GetComponent<Image>().color = new Color(0.10f, 0.12f, 0.18f, 0.97f);
 
         BuildMenuContents(card.transform, false, out screenHeaderText, out screenSubtitleText, out screenStatusText,
-            out screenResumeBtnGo, out screenRestartBtnGo, screenLevelLabels);
+            out screenResumeBtnGo, out screenRestartBtnGo, screenLevelLabels,
+            out screenVignetteLabel, out screenTurnLabel, out screenHapticsLabel);
     }
 
     // ==================== WORLD-SPACE VR UI BUILDER ====================
@@ -760,7 +778,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
         worldMenuCanvas = worldMenuCanvasGo.GetComponent<Canvas>();
         worldMenuCanvas.renderMode = RenderMode.WorldSpace;
         RectTransform mRt = worldMenuCanvasGo.GetComponent<RectTransform>();
-        mRt.sizeDelta = new Vector2(820f, 700f);
+        mRt.sizeDelta = new Vector2(820f, 770f);
         worldMenuCanvasGo.transform.localScale = Vector3.one * 0.0015f;
 
         GraphicRaycaster gr2 = worldMenuCanvasGo.GetComponent<GraphicRaycaster>();
@@ -776,7 +794,8 @@ public class KitchenLevelMenuManager : MonoBehaviour
         bg.GetComponent<Image>().color = new Color(0.08f, 0.10f, 0.16f, 0.96f);
 
         BuildMenuContents(bg.transform, true, out worldHeaderText, out worldSubtitleText, out worldStatusText,
-            out worldResumeBtnGo, out worldRestartBtnGo, worldLevelLabels);
+            out worldResumeBtnGo, out worldRestartBtnGo, worldLevelLabels,
+            out worldVignetteLabel, out worldTurnLabel, out worldHapticsLabel);
     }
 
     private void BuildMenuContents(
@@ -787,18 +806,21 @@ public class KitchenLevelMenuManager : MonoBehaviour
         out Text statusText,
         out GameObject resumeBtn,
         out GameObject restartBtn,
-        List<Text> levelLabels)
+        List<Text> levelLabels,
+        out Text vignetteLabel,
+        out Text turnLabel,
+        out Text hapticsLabel)
     {
         levelLabels.Clear();
 
         headerText = CreateText(parent, "Header", "KITCHEN VR — SELECT A LEVEL", 32, FontStyle.Bold, Color.white,
-            new Vector2(0f, 295f), new Vector2(760f, 54f));
+            new Vector2(0f, 330f), new Vector2(760f, 54f));
 
         subtitleText = CreateText(parent, "Subtitle", "Point & trigger, click with mouse, or press 1-4.", 19, FontStyle.Normal,
-            new Color(0.82f, 0.87f, 0.95f, 1f), new Vector2(0f, 238f), new Vector2(760f, 58f));
+            new Color(0.82f, 0.87f, 0.95f, 1f), new Vector2(0f, 274f), new Vector2(760f, 56f));
 
-        float startY = 148f;
-        float stepY = 96f;
+        float startY = 186f;
+        float stepY = 92f;
         for (int i = 0; i < Levels.Length; i++)
         {
             LevelDefinition lvl = Levels[i];
@@ -809,7 +831,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
                 "Btn_" + lvl.Id,
                 lvl.DisplayName,
                 lvl.AccentColor,
-                new Vector2(700f, 80f),
+                new Vector2(700f, 78f),
                 22,
                 onClick,
                 out Text lbl
@@ -820,36 +842,64 @@ public class KitchenLevelMenuManager : MonoBehaviour
             levelLabels.Add(lbl);
 
             if (addXRInteractables)
-                AttachXRButtonCollider(btn, new Vector3(700f, 80f, 24f), onClick);
+                AttachXRButtonCollider(btn, new Vector3(700f, 78f, 24f), onClick);
         }
+
+        // VR Comfort & Haptics Row (AA3 / AA6)
+        Action toggleVig = () => { UnifiedVRComfortPro.ToggleVignette(); RefreshUIState(); };
+        GameObject vigBtn = CreateButton(
+            parent, "Btn_Vignette", "Vignette: ON",
+            new Color(0.18f, 0.24f, 0.34f, 1f), new Vector2(215f, 50f), 17,
+            toggleVig, out vignetteLabel
+        );
+        vigBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(-240f, -196f);
+        if (addXRInteractables) AttachXRButtonCollider(vigBtn, new Vector3(215f, 50f, 24f), toggleVig);
+
+        Action toggleTurn = () => { UnifiedVRComfortPro.ToggleSnapTurn(); RefreshUIState(); };
+        GameObject turnBtn = CreateButton(
+            parent, "Btn_Turn", "Turn: SNAP",
+            new Color(0.18f, 0.24f, 0.34f, 1f), new Vector2(215f, 50f), 17,
+            toggleTurn, out turnLabel
+        );
+        turnBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -196f);
+        if (addXRInteractables) AttachXRButtonCollider(turnBtn, new Vector3(215f, 50f, 24f), toggleTurn);
+
+        Action toggleHap = () => { UnifiedVRHapticsPro.ToggleHaptics(); RefreshUIState(); };
+        GameObject hapBtn = CreateButton(
+            parent, "Btn_Haptics", "Haptics: ON",
+            new Color(0.18f, 0.24f, 0.34f, 1f), new Vector2(215f, 50f), 17,
+            toggleHap, out hapticsLabel
+        );
+        hapBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(240f, -196f);
+        if (addXRInteractables) AttachXRButtonCollider(hapBtn, new Vector3(215f, 50f, 24f), toggleHap);
 
         // Bottom row: Restart | Main Hub | Close Menu
         restartBtn = CreateButton(
             parent, "Btn_Restart", "Restart Level",
-            new Color(0.28f, 0.30f, 0.38f, 1f), new Vector2(215f, 58f), 20,
+            new Color(0.28f, 0.30f, 0.38f, 1f), new Vector2(215f, 56f), 20,
             RestartCurrentLevel, out _
         );
-        restartBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(-240f, -242f);
-        if (addXRInteractables) AttachXRButtonCollider(restartBtn, new Vector3(215f, 58f, 24f), RestartCurrentLevel);
+        restartBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(-240f, -264f);
+        if (addXRInteractables) AttachXRButtonCollider(restartBtn, new Vector3(215f, 56f, 24f), RestartCurrentLevel);
 
         GameObject hubBtn = CreateButton(
             parent, "Btn_Hub", "Main Menu Hub",
-            new Color(0.24f, 0.32f, 0.48f, 1f), new Vector2(215f, 58f), 20,
+            new Color(0.24f, 0.32f, 0.48f, 1f), new Vector2(215f, 56f), 20,
             () => LoadSceneInternal(HubSceneName, null), out _
         );
-        hubBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -242f);
-        if (addXRInteractables) AttachXRButtonCollider(hubBtn, new Vector3(215f, 58f, 24f), () => LoadSceneInternal(HubSceneName, null));
+        hubBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -264f);
+        if (addXRInteractables) AttachXRButtonCollider(hubBtn, new Vector3(215f, 56f, 24f), () => LoadSceneInternal(HubSceneName, null));
 
         resumeBtn = CreateButton(
             parent, "Btn_Resume", "Close Menu",
-            new Color(0.22f, 0.48f, 0.34f, 1f), new Vector2(215f, 58f), 20,
+            new Color(0.22f, 0.48f, 0.34f, 1f), new Vector2(215f, 56f), 20,
             () => CloseMenuInternal(true), out _
         );
-        resumeBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(240f, -242f);
-        if (addXRInteractables) AttachXRButtonCollider(resumeBtn, new Vector3(215f, 58f, 24f), () => CloseMenuInternal(true));
+        resumeBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(240f, -264f);
+        if (addXRInteractables) AttachXRButtonCollider(resumeBtn, new Vector3(215f, 56f, 24f), () => CloseMenuInternal(true));
 
         statusText = CreateText(parent, "Status", "", 16, FontStyle.Italic,
-            new Color(1f, 0.72f, 0.35f, 1f), new Vector2(0f, -304f), new Vector2(760f, 48f));
+            new Color(1f, 0.72f, 0.35f, 1f), new Vector2(0f, -334f), new Vector2(760f, 48f));
     }
 
     private GameObject CreateButton(
@@ -880,7 +930,11 @@ public class KitchenLevelMenuManager : MonoBehaviour
         cb.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
         cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
         btn.colors = cb;
-        btn.onClick.AddListener(() => onClick?.Invoke());
+        btn.onClick.AddListener(() =>
+        {
+            UnifiedVRHapticsPro.PulseMenuClick();
+            onClick?.Invoke();
+        });
 
         labelComponent = CreateText(go.transform, "Label", label, fontSize, FontStyle.Bold, Color.white, Vector2.zero, size - new Vector2(24f, 8f));
         labelComponent.raycastTarget = false;
@@ -917,7 +971,11 @@ public class KitchenLevelMenuManager : MonoBehaviour
         col.isTrigger = true;
 
         VRMenuClickTarget clickTarget = buttonGo.AddComponent<VRMenuClickTarget>();
-        clickTarget.OnActivate = onSelect;
+        clickTarget.OnActivate = () =>
+        {
+            UnifiedVRHapticsPro.PulseMenuClick();
+            onSelect?.Invoke();
+        };
         clickTarget.BackgroundImage = buttonGo.GetComponent<Image>();
         clickTarget.BaseColor = clickTarget.BackgroundImage != null ? clickTarget.BackgroundImage.color : Color.white;
 
@@ -929,6 +987,7 @@ public class KitchenLevelMenuManager : MonoBehaviour
             if (Time.unscaledTime - lastClickTime > 0.2f)
             {
                 lastClickTime = Time.unscaledTime;
+                UnifiedVRHapticsPro.PulseMenuClick();
                 onSelect?.Invoke();
             }
         });

@@ -1,35 +1,43 @@
-﻿using UnityEditor;
+using UnityEditor;
+using UnityEditor.Build;
 
 namespace StarterAssets
 {
     public static class ScriptingDefineUtils
     {
-        public static bool CheckScriptingDefine(string scriptingDefine)
+        private static NamedBuildTarget GetActiveNamedBuildTarget()
         {
             BuildTargetGroup buildTargetGroup = EditorUserBuildSettings.selectedBuildTargetGroup;
-            var defines = PlayerSettings.GetScriptingDefineSymbolsForGroup(buildTargetGroup);
+            if (buildTargetGroup == BuildTargetGroup.Unknown)
+                buildTargetGroup = BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget);
+            return NamedBuildTarget.FromBuildTargetGroup(buildTargetGroup);
+        }
+
+        public static bool CheckScriptingDefine(string scriptingDefine)
+        {
+            var defines = PlayerSettings.GetScriptingDefineSymbols(GetActiveNamedBuildTarget());
             return defines.Contains(scriptingDefine);
         }
 
         public static void SetScriptingDefine(string scriptingDefine)
         {
-            BuildTargetGroup buildTargetGroup = EditorUserBuildSettings.selectedBuildTargetGroup;
-            var defines = PlayerSettings.GetScriptingDefineSymbolsForGroup(buildTargetGroup);
+            NamedBuildTarget target = GetActiveNamedBuildTarget();
+            var defines = PlayerSettings.GetScriptingDefineSymbols(target);
             if (!defines.Contains(scriptingDefine))
             {
-                defines += $";{scriptingDefine}";
-                PlayerSettings.SetScriptingDefineSymbolsForGroup(buildTargetGroup, defines);
+                defines = string.IsNullOrEmpty(defines) ? scriptingDefine : $"{defines};{scriptingDefine}";
+                PlayerSettings.SetScriptingDefineSymbols(target, defines);
             }
         }
 
         public static void RemoveScriptingDefine(string scriptingDefine)
         {
-            BuildTargetGroup buildTargetGroup = EditorUserBuildSettings.selectedBuildTargetGroup;
-            var defines = PlayerSettings.GetScriptingDefineSymbolsForGroup(buildTargetGroup);
+            NamedBuildTarget target = GetActiveNamedBuildTarget();
+            var defines = PlayerSettings.GetScriptingDefineSymbols(target);
             if (defines.Contains(scriptingDefine))
             {
                 string newDefines = defines.Replace(scriptingDefine, "");
-                PlayerSettings.SetScriptingDefineSymbolsForGroup(buildTargetGroup, newDefines);
+                PlayerSettings.SetScriptingDefineSymbols(target, newDefines);
             }
         }
     }

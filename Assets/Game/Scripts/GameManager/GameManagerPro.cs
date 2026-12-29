@@ -13,12 +13,34 @@ public class GameManagerPro : MonoBehaviour
     public int moneyPerBucket = 20;
     public string gameSceneName = "FriedChickenRestaurant";
 
+    [Header("Unified Kitchen Mode")]
+    public KitchenDishMode dishMode = KitchenDishMode.Auto;
+
     [Header("Sandwich Dish")]
     public GameObject emptyWrapPrefab;
     public Vector3 wrapSpawnPosition;
 
-    public bool IsSandwichMode => emptyWrapPrefab != null
-        || SceneManager.GetActiveScene().name.IndexOf("Sandwich", System.StringComparison.OrdinalIgnoreCase) >= 0;
+    public KitchenDishMode ActiveDishMode
+    {
+        get
+        {
+            if (dishMode != KitchenDishMode.Auto) return dishMode;
+            string sceneName = SceneManager.GetActiveScene().name;
+            if (sceneName.IndexOf("Pizza", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return KitchenDishMode.PizzaOven;
+            if (sceneName.IndexOf("Burger", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return KitchenDishMode.BurgerKitchen;
+            if (emptyWrapPrefab != null || sceneName.IndexOf("Sandwich", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return KitchenDishMode.SandwichWrap;
+            return KitchenDishMode.FriedChicken;
+        }
+    }
+
+    public bool IsSandwichMode => ActiveDishMode == KitchenDishMode.SandwichWrap;
+    public bool IsPizzaMode => ActiveDishMode == KitchenDishMode.PizzaOven;
+    public bool IsBurgerMode => ActiveDishMode == KitchenDishMode.BurgerKitchen;
+
+    public string CurrentRecipeStatus { get; private set; } = "";
 
     public int Money { get; private set; }
     public int CustomersServed { get; private set; }
@@ -83,9 +105,21 @@ public class GameManagerPro : MonoBehaviour
     {
         while (!GameStarted) yield return null;
         yield return new WaitForSeconds(0.3f);
-        Notify(IsSandwichMode
-            ? "Welcome to the kitchen! Prepare a wrap sandwich for the customer."
-            : "Welcome to the kitchen! Prepare four crispy chicken pieces.");
+        switch (ActiveDishMode)
+        {
+            case KitchenDishMode.SandwichWrap:
+                Notify("Welcome to the kitchen! Prepare a wrap sandwich for the customer.");
+                break;
+            case KitchenDishMode.PizzaOven:
+                Notify("Welcome to the kitchen! Assemble Dough, Sauce & Cheese, bake in the oven, and serve!");
+                break;
+            case KitchenDishMode.BurgerKitchen:
+                Notify("Welcome to the kitchen! Grill patty, slice tomato, stack the burger, and serve!");
+                break;
+            default:
+                Notify("Welcome to the kitchen! Prepare four crispy chicken pieces.");
+                break;
+        }
         ActivateNextCustomer();
     }
 
@@ -98,9 +132,16 @@ public class GameManagerPro : MonoBehaviour
         OnNotify?.Invoke(message);
     }
 
+    public void SetRecipeStatus(string status)
+    {
+        CurrentRecipeStatus = status ?? "";
+        OnStatsChanged?.Invoke();
+    }
+
     public void PieceCooked()
     {
         CookedPiecesThisOrder++;
+        UnifiedVRHapticsPro.PulseCookStep();
         OnStatsChanged?.Invoke();
     }
 
@@ -115,11 +156,13 @@ public class GameManagerPro : MonoBehaviour
         if (GameOver) return false;
         if (bucket == null || !bucket.IsReady)
         {
+            UnifiedVRHapticsPro.PulseError();
             Notify("The order is not ready yet. The bucket needs four cooked pieces.");
             return false;
         }
         if (activeCustomer == null || !activeCustomer.IsWaiting)
         {
+            UnifiedVRHapticsPro.PulseError();
             Notify("There is no customer waiting right now.");
             return false;
         }
@@ -133,6 +176,7 @@ public class GameManagerPro : MonoBehaviour
         CookedPiecesThisOrder = 0;
 
         AudioPro.Play(AudioPro.Sfx.Cash);
+        UnifiedVRHapticsPro.PulseServeSuccess();
         Notify("Thank you! $" + moneyPerBucket + " earned.");
         OnStatsChanged?.Invoke();
 
@@ -143,11 +187,6 @@ public class GameManagerPro : MonoBehaviour
         }
         else
         {
-            if (emptyWrapPrefab != null)
-            {
-                GameObject nextWrap = Instantiate(emptyWrapPrefab, wrapSpawnPosition, emptyWrapPrefab.transform.rotation);
-                nextWrap.name = "EmptyWrap_Station";
-            }
             StartCoroutine(NextCustomerRoutine());
         }
         return true;
@@ -155,9 +194,15 @@ public class GameManagerPro : MonoBehaviour
 
     public bool TryServeSandwich(GameObject sandwich)
     {
+        return TryServeDish(sandwich, "Sandwich Wrap");
+    }
+
+    public bool TryServeDish(GameObject dishObject, string dishLabel)
+    {
         if (GameOver) return false;
         if (activeCustomer == null || !activeCustomer.IsWaiting)
         {
+            UnifiedVRHapticsPro.PulseError();
             Notify("There is no customer waiting right now.");
             return false;
         }
@@ -167,10 +212,11 @@ public class GameManagerPro : MonoBehaviour
         activeCustomer.ReceiveOrder();
         activeCustomer = null;
 
-        if (sandwich != null) Destroy(sandwich);
+        if (dishObject != null) Destroy(dishObject);
 
         AudioPro.Play(AudioPro.Sfx.Cash);
-        Notify("Thank you! $" + moneyPerBucket + " earned.");
+        UnifiedVRHapticsPro.PulseServeSuccess();
+        Notify(dishLabel + " served! $" + moneyPerBucket + " earned.");
         OnStatsChanged?.Invoke();
 
         if (CustomersServed >= 2)
@@ -180,7 +226,7 @@ public class GameManagerPro : MonoBehaviour
         }
         else
         {
-            if (emptyWrapPrefab != null)
+            if (IsSandwichMode && emptyWrapPrefab != null)
             {
                 GameObject nextWrap = Instantiate(emptyWrapPrefab, wrapSpawnPosition, emptyWrapPrefab.transform.rotation);
                 nextWrap.name = "EmptyWrap_Station";
@@ -219,8 +265,16 @@ public class GameManagerPro : MonoBehaviour
     {
         yield return new WaitForSeconds(1.6f);
         AudioPro.Play(AudioPro.Sfx.Win);
+        UnifiedVRHapticsPro.PulseServeSuccess();
         OnWin?.Invoke(Money);
-        string levelTitle = IsSandwichMode ? "Sandwich Wrap Kitchen" : "Fried Chicken Kitchen";
+        string levelTitle;
+        switch (ActiveDishMode)
+        {
+            case KitchenDishMode.SandwichWrap: levelTitle = "Sandwich Wrap Kitchen"; break;
+            case KitchenDishMode.PizzaOven: levelTitle = "Pizza Oven Kitchen"; break;
+            case KitchenDishMode.BurgerKitchen: levelTitle = "Burger Kitchen"; break;
+            default: levelTitle = "Fried Chicken Kitchen"; break;
+        }
         KitchenLevelMenuManager.NotifyLevelCompleted(levelTitle, "You served all customers! Total earned: $" + Money);
     }
 
