@@ -15,7 +15,7 @@ public class UnifiedVRRobustnessPro : MonoBehaviour
 
     private Vector3 safeReturnPoint = new Vector3(-2.5f, 1.35f, 1.6f);
     private float nextCheckTime;
-    private readonly Dictionary<int, Vector3> initialPositions = new Dictionary<int, Vector3>();
+    private readonly Dictionary<XRGrabInteractable, Vector3> initialPositions = new Dictionary<XRGrabInteractable, Vector3>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -81,10 +81,9 @@ public class UnifiedVRRobustnessPro : MonoBehaviour
         for (int i = 0; i < grabs.Length; i++)
         {
             if (grabs[i] == null) continue;
-            int id = grabs[i].GetInstanceID();
-            if (!initialPositions.ContainsKey(id))
+            if (!initialPositions.ContainsKey(grabs[i]))
             {
-                initialPositions[id] = grabs[i].transform.position;
+                initialPositions[grabs[i]] = grabs[i].transform.position;
             }
         }
     }
@@ -103,9 +102,8 @@ public class UnifiedVRRobustnessPro : MonoBehaviour
             if (grab == null || !grab.enabled || grab.isSelected) continue;
 
             Transform t = grab.transform;
-            int id = grab.GetInstanceID();
-            if (!initialPositions.ContainsKey(id))
-                initialPositions[id] = t.position;
+            if (!initialPositions.ContainsKey(grab))
+                initialPositions[grab] = t.position;
 
             Vector3 p = t.position;
             bool outOfBounds = p.y < 0.03f || p.y > 6.0f || Vector3.Distance(new Vector3(p.x, safeReturnPoint.y, p.z), safeReturnPoint) > 14f;
@@ -119,7 +117,7 @@ public class UnifiedVRRobustnessPro : MonoBehaviour
             }
             else
             {
-                Vector3 dest = initialPositions.TryGetValue(id, out Vector3 home) && home.y > 0.2f
+                Vector3 dest = initialPositions.TryGetValue(grab, out Vector3 home) && home.y > 0.2f
                     ? home + Vector3.up * 0.12f
                     : safeReturnPoint;
                 Rigidbody rb = grab.GetComponent<Rigidbody>();

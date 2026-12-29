@@ -23,8 +23,8 @@ public class UnifiedVRHapticsPro : MonoBehaviour
     public static string LastPulseSummary { get; private set; } = "Ready";
     public static int TotalPulsesSent { get; private set; }
 
-    private readonly HashSet<int> hookedGrabIds = new HashSet<int>();
-    private readonly HashSet<int> hookedSocketIds = new HashSet<int>();
+    private readonly HashSet<XRGrabInteractable> hookedGrabs = new HashSet<XRGrabInteractable>();
+    private readonly HashSet<XRSocketInteractor> hookedSockets = new HashSet<XRSocketInteractor>();
     private float nextScanTime;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -59,8 +59,8 @@ public class UnifiedVRHapticsPro : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        hookedGrabIds.Clear();
-        hookedSocketIds.Clear();
+        hookedGrabs.Clear();
+        hookedSockets.Clear();
         nextScanTime = 0f;
         ScanAndHookSceneInteractables();
     }
@@ -81,8 +81,7 @@ public class UnifiedVRHapticsPro : MonoBehaviour
         {
             XRGrabInteractable grab = grabs[i];
             if (grab == null) continue;
-            int id = grab.GetInstanceID();
-            if (!hookedGrabIds.Add(id)) continue;
+            if (!hookedGrabs.Add(grab)) continue;
 
             grab.hoverEntered.AddListener(OnGrabHover);
             grab.selectEntered.AddListener(OnGrabSelect);
@@ -94,8 +93,7 @@ public class UnifiedVRHapticsPro : MonoBehaviour
         {
             XRSocketInteractor sock = sockets[i];
             if (sock == null) continue;
-            int id = sock.GetInstanceID();
-            if (!hookedSocketIds.Add(id)) continue;
+            if (!hookedSockets.Add(sock)) continue;
 
             sock.selectEntered.AddListener(OnSocketSnap);
         }
