@@ -118,11 +118,27 @@ namespace StarterAssets
         private static void CheckVirtualCameraFollowReference(GameObject target,
             GameObject cinemachineVirtualCamera)
         {
-            var serializedObject =
-                new SerializedObject(cinemachineVirtualCamera.GetComponent<Unity.Cinemachine.CinemachineVirtualCamera>());
-            var serializedProperty = serializedObject.FindProperty("m_Follow");
-            serializedProperty.objectReferenceValue = target.transform;
-            serializedObject.ApplyModifiedProperties();
+            if (cinemachineVirtualCamera == null)
+                return;
+
+            if (cinemachineVirtualCamera.TryGetComponent(out Unity.Cinemachine.CinemachineCamera cmCamera))
+            {
+                Undo.RecordObject(cmCamera, "Assign Cinemachine TrackingTarget");
+                cmCamera.Target.TrackingTarget = target.transform;
+                EditorUtility.SetDirty(cmCamera);
+                return;
+            }
+
+            if (cinemachineVirtualCamera.TryGetComponent(out Unity.Cinemachine.CinemachineVirtualCameraBase vcamBase))
+            {
+                var serializedObject = new SerializedObject(vcamBase);
+                var serializedProperty = serializedObject.FindProperty("m_Follow");
+                if (serializedProperty != null)
+                {
+                    serializedProperty.objectReferenceValue = target.transform;
+                    serializedObject.ApplyModifiedProperties();
+                }
+            }
         }
 
         private static void HandleInstantiatingPrefab(string path, string prefabName, out GameObject prefab)
