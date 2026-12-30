@@ -67,5 +67,5 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "unity_project_kitchen-wissem.slnx"
+    "dotnet.defaultSolution": "integrated_kitchen.slnx"
 }
